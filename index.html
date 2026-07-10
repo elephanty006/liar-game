@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>라이어 게임 · 밴드 MT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#ECE4D2;
+    --paper2:#E2D8C0;
+    --ink:#17151C;
+    --ink-soft:#3a3640;
+    --hot:#FF4A17;
+    --blue:#1F2A7A;
+    --gold:#FFC53D;
+    --line:#17151C;
+    --ok:#1f7a3d;
+    --shadow: 5px 5px 0 var(--ink);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);}
+  body{
+    font-family:'Gothic A1',system-ui,-apple-system,sans-serif;
+    font-weight:500;
+    min-height:100dvh;
+    background-color:var(--paper);
+    background-image:
+      radial-gradient(var(--ink) 0.6px, transparent 0.7px);
+    background-size:9px 9px;
+    background-position:-1px -1px;
+    overflow-x:hidden;
+  }
+  .disp{font-family:'Black Han Sans',sans-serif;font-weight:400;letter-spacing:.01em;line-height:.98;}
+  #app{max-width:480px;margin:0 auto;padding:18px 16px 40px;min-height:100dvh;position:relative;}
+
+  /* ---- shared bits ---- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .brand{display:flex;align-items:center;gap:8px;}
+  .brand .tag{font-family:'Black Han Sans';font-size:15px;background:var(--ink);color:var(--paper);padding:3px 9px;transform:rotate(-2deg);}
+  .brand .sub{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.75;}
+  .conn{font-size:11px;font-weight:800;display:flex;align-items:center;gap:5px;opacity:.8;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px rgba(31,122,61,.25);}
+  .dot.off{background:#b23;box-shadow:0 0 0 2px rgba(178,51,51,.2);}
+
+  .card{background:var(--paper);border:3px solid var(--ink);box-shadow:var(--shadow);padding:18px;border-radius:2px;}
+  .card + .card{margin-top:14px;}
+
+  h1.hero{font-family:'Black Han Sans';font-size:clamp(52px,17vw,78px);line-height:.86;margin:2px 0 0;}
+  .hero .flip{display:inline-block;color:var(--hot);transform:rotate(-3deg);}
+  .eyebrow{font-size:12px;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:var(--blue);margin:0 0 4px;}
+
+  label.fld{display:block;font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px;opacity:.85;}
+  input.txt{
+    width:100%;font-family:'Gothic A1';font-weight:800;font-size:18px;color:var(--ink);
+    background:#fff8ec;border:3px solid var(--ink);border-radius:2px;padding:13px 14px;outline:none;
+  }
+  input.txt::placeholder{color:#a99;font-weight:700;}
+  input.txt:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--gold);}
+  input.code{text-transform:uppercase;letter-spacing:.4em;text-align:center;font-family:'Black Han Sans';font-size:26px;}
+
+  .btn{
+    display:block;width:100%;cursor:pointer;font-family:'Black Han Sans';
+    font-size:20px;border:3px solid var(--ink);border-radius:2px;padding:15px 16px;
+    background:var(--gold);color:var(--ink);box-shadow:var(--shadow);text-align:center;
+    transition:transform .05s ease, box-shadow .05s ease;user-select:none;
+  }
+  .btn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink);}
+  .btn.hot{background:var(--hot);color:#fff;}
+  .btn.ink{background:var(--ink);color:var(--paper);}
+  .btn.blue{background:var(--blue);color:#fff;}
+  .btn.ghost{background:var(--paper);}
+  .btn[disabled]{opacity:.4;pointer-events:none;box-shadow:none;transform:none;}
+  .btn.sm{font-size:15px;padding:10px 12px;box-shadow:3px 3px 0 var(--ink);}
+  .row{display:flex;gap:10px;}
+  .row .btn{flex:1;}
+
+  .muted{font-size:13px;font-weight:700;opacity:.7;line-height:1.5;}
+  .center{text-align:center;}
+
+  /* ---- lobby / setlist ---- */
+  .codebox{border:3px solid var(--ink);background:var(--ink);color:var(--paper);padding:12px 14px;border-radius:2px;text-align:center;position:relative;}
+  .codebox .lab{font-size:11px;font-weight:900;letter-spacing:.24em;opacity:.7;}
+  .codebox .val{font-family:'Black Han Sans';font-size:46px;letter-spacing:.14em;line-height:1;margin-top:2px;color:var(--gold);}
+  .setlist{list-style:none;margin:10px 0 0;padding:0;}
+  .setlist li{display:flex;align-items:center;gap:11px;padding:9px 4px;border-bottom:2px dashed rgba(23,21,28,.25);}
+  .setlist li:last-child{border-bottom:none;}
+  .setlist .num{font-family:'Black Han Sans';font-size:16px;width:26px;height:26px;flex:0 0 26px;background:var(--hot);color:#fff;display:flex;align-items:center;justify-content:center;border-radius:50%;}
+  .setlist .nm{font-weight:800;font-size:17px;}
+  .setlist .badge{margin-left:auto;font-size:10px;font-weight:900;letter-spacing:.08em;background:var(--blue);color:#fff;padding:3px 7px;border-radius:99px;}
+  .setlist .badge.me{background:var(--gold);color:var(--ink);}
+  .setlist .badge.bot{background:var(--ink);color:var(--paper);margin-left:auto;}
+  .setlist .rm{margin-left:8px;width:24px;height:24px;flex:0 0 24px;border:2px solid var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;cursor:pointer;background:var(--paper);}
+  .setlist .rm:active{background:var(--hot);color:#fff;}
+
+  .cats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;}
+  .cat{cursor:pointer;border:3px solid var(--ink);border-radius:2px;background:var(--paper);padding:12px 10px;text-align:left;box-shadow:3px 3px 0 var(--ink);transition:transform .05s;}
+  .cat:active{transform:translate(3px,3px);box-shadow:none;}
+  .cat .ico{font-size:22px;}
+  .cat .cn{font-family:'Black Han Sans';font-size:16px;margin-top:3px;}
+
+  .switch{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:2px dashed var(--ink);border-radius:2px;}
+  .seg{display:flex;gap:8px;margin-top:6px;}
+  .segbtn{flex:1;text-align:center;cursor:pointer;font-family:'Black Han Sans';font-size:17px;padding:11px 8px;border:3px solid var(--ink);border-radius:2px;background:var(--paper);box-shadow:3px 3px 0 var(--ink);transition:transform .05s;}
+  .segbtn:active{transform:translate(3px,3px);box-shadow:none;}
+  .segbtn.on{background:var(--blue);color:#fff;}
+  .segbtn.dis{opacity:.4;pointer-events:none;box-shadow:none;}
+  .switch .sl{font-weight:800;font-size:13px;flex:1;}
+  .tgl{width:50px;height:28px;border:3px solid var(--ink);border-radius:99px;background:var(--paper);position:relative;flex:0 0 50px;cursor:pointer;}
+  .tgl .kn{position:absolute;top:1px;left:1px;width:20px;height:20px;background:var(--ink);border-radius:50%;transition:left .12s;}
+  .tgl.on{background:var(--gold);}
+  .tgl.on .kn{left:23px;}
+
+  /* ---- role reveal ---- */
+  .reveal-wrap{margin-top:6px;}
+  .rolecard{
+    border:3px solid var(--ink);border-radius:3px;min-height:230px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:26px 18px;box-shadow:var(--shadow);cursor:pointer;position:relative;overflow:hidden;
+  }
+  .rolecard.hidden{background:repeating-linear-gradient(45deg,var(--ink),var(--ink) 12px,#26232e 12px,#26232e 24px);color:var(--paper);}
+  .rolecard.hidden .big{font-family:'Black Han Sans';font-size:30px;}
+  .rolecard.hidden .hint{font-weight:800;font-size:13px;opacity:.85;margin-top:8px;letter-spacing:.05em;}
+  .rolecard.crew{background:var(--hot);color:#fff;animation:pop .25s ease;}
+  .rolecard.liar{background:var(--ink);color:#fff;animation:pop .25s ease;}
+  .rolecard .kick{font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;opacity:.85;}
+  .rolecard .word{font-family:'Black Han Sans';font-size:clamp(40px,13vw,60px);line-height:1;margin:8px 0;}
+  .rolecard .catn{font-weight:900;font-size:15px;opacity:.9;}
+  .rolecard.liar .word{color:var(--gold);}
+  @keyframes pop{from{transform:scale(.9);opacity:.3}to{transform:scale(1);opacity:1}}
+
+  /* ---- discuss order ---- */
+  .order{list-style:none;margin:8px 0 0;padding:0;counter-reset:o;}
+  .order li{display:flex;align-items:center;gap:11px;padding:8px 2px;border-bottom:2px solid rgba(23,21,28,.12);}
+  .order .n{font-family:'Black Han Sans';font-size:15px;width:24px;height:24px;flex:0 0 24px;background:var(--ink);color:var(--paper);border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .order .nm{font-weight:800;font-size:16px;}
+  .order .youtag{margin-left:auto;font-size:10px;font-weight:900;background:var(--gold);padding:2px 7px;border-radius:99px;}
+
+  /* ---- vote ---- */
+  .voteList{display:flex;flex-direction:column;gap:9px;margin-top:6px;}
+  .vbtn{cursor:pointer;display:flex;align-items:center;gap:10px;border:3px solid var(--ink);border-radius:2px;background:var(--paper);padding:13px 14px;box-shadow:3px 3px 0 var(--ink);font-weight:800;font-size:17px;transition:transform .05s;}
+  .vbtn:active{transform:translate(3px,3px);box-shadow:none;}
+  .vbtn.picked{background:var(--hot);color:#fff;}
+  .vbtn .chk{margin-left:auto;font-family:'Black Han Sans';}
+  .progress{font-weight:900;font-size:13px;text-align:center;margin-top:10px;letter-spacing:.05em;}
+
+  /* ---- result ---- */
+  .banner{border:3px solid var(--ink);border-radius:3px;padding:16px;text-align:center;box-shadow:var(--shadow);}
+  .banner.crew{background:var(--blue);color:#fff;}
+  .banner.liar{background:var(--hot);color:#fff;}
+  .banner .wl{font-family:'Black Han Sans';font-size:36px;line-height:1;}
+  .banner .sub{font-weight:800;font-size:13px;margin-top:6px;opacity:.95;}
+  .reveal-row{display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:2px dashed rgba(23,21,28,.25);}
+  .reveal-row:last-child{border-bottom:none;}
+  .reveal-row .k{font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;opacity:.7;}
+  .reveal-row .v{font-family:'Black Han Sans';font-size:22px;}
+  .reveal-row .v.hot{color:var(--hot);}
+
+  .waitbox{text-align:center;padding:26px 10px;}
+  .waitbox .spin{width:34px;height:34px;border:5px solid var(--ink);border-top-color:transparent;border-radius:50%;margin:0 auto 12px;animation:sp 1s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .waitbox .t{font-family:'Black Han Sans';font-size:20px;}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);font-weight:800;font-size:14px;padding:11px 18px;border-radius:99px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:all .25s;z-index:50;max-width:90%;text-align:center;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .foot{margin-top:16px;text-align:center;}
+  .linkline{font-size:11px;font-weight:700;opacity:.6;margin-top:10px;line-height:1.5;}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   라이어 게임 — 밴드 동아리 MT 에디션
+   여러 폰이 같은 '방 코드'로 연결되어 실시간으로 진행돼요.
+   ========================================================= */
+
+const CATS = {
+  band:   { ico:'🎸', name:'밴드 · 합주', words:['일렉기타','드럼','베이스','신디사이저','마이크','앰프','튜닝','합주실','앙코르','셋리스트','이펙터','메트로놈','악보','리허설','피크','드럼스틱','모니터스피커','보컬','기타솔로','베이스라인','코드진행','합주','무대','밴드부실'] },
+  music:  { ico:'🎤', name:'노래방 · 음악', words:['노래방','탬버린','애창곡','고음','듀엣','립싱크','떼창','간주점프','반주','에코','발라드','댄스곡','플레이리스트','이어폰','버스킹','앙코르','최애곡','음치','박수','무한반복'] },
+  mt:     { ico:'🍖', name:'MT · 술자리', words:['삼겹살','라면','김치찌개','술게임','소맥','텐트','불멍','고기굽기','펜션','바베큐','새벽감성','진실게임','계곡','아침해장','고스톱','아이스브레이킹','과잠','단체사진','캠프파이어','밤샘토크'] },
+  campus: { ico:'🏫', name:'대학생활', words:['공강','조별과제','종강','개강','학식','도서관','자취방','알바','동아리방','대학축제','계절학기','출석체크','벼락치기','에타','수강신청','팀플','과탑','휴학','기숙사','통학'] },
+  daily:  { ico:'🎮', name:'랜덤 일상', words:['편의점','지하철','배달음식','넷플릭스','인스타','무선이어폰','충전기','다이어트','알람','지각','카페인','에어컨','배터리','택배','주말','낮잠','유튜브','라면','산책','현금없음'] },
+};
+
+const BOTNAMES = ['기타봇','드럼봇','베이스봇','건반봇','보컬봇','탬버린봇','앰프봇','피크봇'];
+
+/* ---------- state ---------- */
+const KEY = c => 'room:' + c;
+const me = { id: uid(), name: '' };
+let code = null;
+let room = null;
+let localScreen = 'home';
+let lastSig = '';
+let pollTimer = null;
+let connOk = true;
+let busy = false;
+
+/* ---------- utils ---------- */
+function uid(){ return Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-3); }
+function genCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ'; let s=''; for(let i=0;i<4;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function nameOf(id){ const p=(room?.players||[]).find(x=>x.id===id); return p?p.name:'???'; }
+function isHost(){ return room && room.host===me.id; }
+function amLiar(){ return room && (room.liars||[]).includes(me.id); }
+function liarNames(){ return (room?.liars||[]).map(nameOf).join(', '); }
+
+let toastT=null;
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+/* ---------- storage ---------- */
+const storageOK = (typeof window!=='undefined' && window.storage && typeof window.storage.get==='function');
+
+async function loadRoom(c){
+  try{ const r = await window.storage.get(KEY(c), true); connOk=true; return r? JSON.parse(r.value): null; }
+  catch(e){ /* missing key throws -> treat as not found */ connOk=true; return null; }
+}
+async function saveRoom(c,obj){
+  try{ await window.storage.set(KEY(c), JSON.stringify(obj), true); connOk=true; return true; }
+  catch(e){ connOk=false; return false; }
+}
+async function mutate(mutator, verify){
+  for(let i=0;i<6;i++){
+    const cur = await loadRoom(code);
+    if(!cur){ return null; }
+    const next = mutator(clone(cur));
+    if(next===false) return cur;
+    next.rev = (cur.rev||0)+1; next.updatedAt = Date.now();
+    const wrote = await saveRoom(code,next);
+    if(wrote){
+      const after = await loadRoom(code);
+      if(after && (!verify || verify(after))){ room=after; return after; }
+    }
+    await sleep(130 + Math.random()*260);
+  }
+  return await loadRoom(code);
+}
+
+/* ---------- polling ---------- */
+function startPoll(){
+  stopPoll();
+  const tick = async ()=>{
+    if(busy) return;
+    const r = await loadRoom(code);
+    if(!r){ toast('방이 사라졌어요. 처음 화면으로 돌아갈게요.'); leaveLocal(); return; }
+    room = r; render(); driveBots();
+  };
+  tick();
+  pollTimer = setInterval(tick, 2500);
+}
+function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && code){ loadRoom(code).then(r=>{ if(r){room=r;render();} }); } });
+
+/* ---------- actions ---------- */
+function getName(){ const el=document.getElementById('nameInput'); return el? el.value.trim():''; }
+
+async function createRoom(){
+  const name = getName();
+  if(name.length<1){ toast('이름부터 입력해줘!'); return; }
+  if(!storageOK){ toast('이 화면에선 저장소를 못 써요. Claude 앱에서 열어주세요.'); return; }
+  busy=true; me.name=name.slice(0,10); code=genCode();
+  const obj = {
+    code, host:me.id, createdAt:Date.now(), updatedAt:Date.now(), rev:1,
+    phase:'lobby', round:0, categoryKey:null, category:null, word:null, liar:null, order:[],
+    players:[{id:me.id,name:me.name,joinedAt:Date.now()}],
+    votes:{}, result:null, liarKnowsTopic:true, liars:[], liarCount:1
+  };
+  await saveRoom(code,obj); room=obj;
+  localScreen='room'; busy=false; startPoll(); render(true);
+}
+
+async function joinRoom(){
+  const name=getName();
+  const cEl=document.getElementById('codeInput');
+  const c=(cEl?cEl.value.trim().toUpperCase():'');
+  if(name.length<1){ toast('이름부터 입력해줘!'); return; }
+  if(c.length!==4){ toast('방 코드 4글자를 입력해줘.'); return; }
+  if(!storageOK){ toast('이 화면에선 저장소를 못 써요. Claude 앱에서 열어주세요.'); return; }
+  busy=true; me.name=name.slice(0,10); code=c;
+  const r=await loadRoom(c);
+  if(!r){ toast('그런 방이 없어요. 코드 다시 확인!'); busy=false; code=null; return; }
+  await mutate(
+    room=>{ if(!room.players.some(p=>p.id===me.id)) room.players.push({id:me.id,name:me.name,joinedAt:Date.now()}); return room; },
+    after=> after.players.some(p=>p.id===me.id)
+  );
+  localScreen='room'; busy=false; startPoll(); render(true);
+}
+
+async function addBot(){
+  if(!isHost()) return;
+  const used=new Set((room.players||[]).map(p=>p.name));
+  const avail=BOTNAMES.filter(n=>!used.has(n));
+  const pool=avail.length?avail:BOTNAMES;
+  const nm=pool[Math.floor(Math.random()*pool.length)];
+  const bid='bot_'+uid();
+  busy=true;
+  await mutate(
+    r=>{ if(r.host!==me.id) return false; if((r.players||[]).length>=12) return false; r.players.push({id:bid,name:nm,bot:true,joinedAt:Date.now()}); return r; },
+    a=>a.players.some(p=>p.id===bid)
+  );
+  busy=false; render(true);
+  if((room.players||[]).length>=12) toast('봇은 최대까지 찼어요.');
+}
+async function removeBot(id){
+  if(!isHost()) return;
+  busy=true;
+  await mutate(
+    r=>{ if(r.host!==me.id) return false; r.players=(r.players||[]).filter(p=>p.id!==id); if(r.votes) delete r.votes[id]; return r; },
+    a=>!a.players.some(p=>p.id===id)
+  );
+  busy=false; render(true);
+}
+async function clearBots(){
+  if(!isHost()) return;
+  busy=true;
+  await mutate(
+    r=>{ if(r.host!==me.id) return false; const ids=new Set((r.players||[]).filter(p=>p.bot).map(p=>p.id)); r.players=(r.players||[]).filter(p=>!p.bot); if(r.votes) ids.forEach(i=>delete r.votes[i]); return r; },
+    a=>!a.players.some(p=>p.bot)
+  );
+  busy=false; render(true);
+}
+
+/* host device auto-plays bot votes so a solo tester can finish a round */
+let botDrive={round:null,casting:false};
+async function driveBots(){
+  if(!isHost() || !room || busy || botDrive.casting) return;
+  if(room.phase!=='vote') return;
+  if(botDrive.round!==room.round) botDrive.round=room.round;
+  const bots=(room.players||[]).filter(p=>p.bot);
+  const pending=bots.filter(b=>!(room.votes||{})[b.id]);
+  if(!pending.length) return;
+  botDrive.casting=true;
+  const b=pending[0];
+  const targets=(room.players||[]).filter(p=>p.id!==b.id);
+  const target=targets[Math.floor(Math.random()*targets.length)];
+  await mutate(
+    r=>{ r.votes=r.votes||{}; if(!r.votes[b.id]) r.votes[b.id]=target.id; return r; },
+    a=>a.votes && a.votes[b.id]
+  );
+  botDrive.casting=false; render();
+}
+
+async function startGame(catKey){
+  if(!isHost()) return;
+  if((room.players||[]).length<3){ toast('최소 3명은 있어야 해요.'); return; }
+  busy=true;
+  await mutate(
+    r=>{
+      if(r.host!==me.id) return false;
+      const cat=CATS[catKey];
+      r.categoryKey=catKey; r.category=cat.name;
+      r.word = cat.words[Math.floor(Math.random()*cat.words.length)];
+      const ids = shuffle(r.players.map(p=>p.id));
+      const cnt = Math.min(Math.max(1, r.liarCount||1), Math.max(1, r.players.length-1));
+      r.liars = ids.slice(0, cnt);
+      r.order = ids;
+      r.phase='reveal'; r.round=(r.round||0)+1; r.votes={}; r.result=null;
+      return r;
+    },
+    a=>a.phase==='reveal'
+  );
+  busy=false; render(true);
+}
+
+async function toPhase(ph){
+  if(!isHost()) return;
+  busy=true;
+  await mutate(r=>{ if(r.host!==me.id) return false; if(ph==='vote') r.votes={}; r.phase=ph; return r; }, a=>a.phase===ph);
+  busy=false; render(true);
+}
+
+async function castVote(targetId){
+  busy=true;
+  await mutate(
+    r=>{ r.votes = r.votes||{}; r.votes[me.id]=targetId; return r; },
+    a=>a.votes && a.votes[me.id]===targetId
+  );
+  busy=false; render(true);
+}
+
+async function revealResult(){
+  if(!isHost()) return;
+  busy=true;
+  await mutate(
+    r=>{
+      if(r.host!==me.id) return false;
+      const counts={};
+      Object.values(r.votes||{}).forEach(t=>{ counts[t]=(counts[t]||0)+1; });
+      let max=-1, top=[];
+      Object.entries(counts).forEach(([id,c])=>{ if(c>max){max=c;top=[id];} else if(c===max){top.push(id);} });
+      const tie = top.length!==1 || max<=0;
+      const accused = tie? null : top[0];
+      const caught = !tie && (r.liars||[]).includes(accused);
+      if(caught){
+        r.phase='liarChance';
+        r.result={accused, caught:true, tie:false, counts, outcome:null};
+      } else {
+        r.phase='result';
+        r.result={accused, caught:false, tie, counts, outcome:'liar'};
+      }
+      return r;
+    },
+    a=>a.phase==='result'||a.phase==='liarChance'
+  );
+  busy=false; render(true);
+}
+
+async function judgeLiar(correct){
+  if(!isHost()) return;
+  busy=true;
+  await mutate(
+    r=>{ if(r.host!==me.id) return false; r.result=r.result||{}; r.result.liarGuessCorrect=correct; r.result.outcome = correct?'liar':'crew'; r.phase='result'; return r; },
+    a=>a.phase==='result' && a.result && a.result.outcome
+  );
+  busy=false; render(true);
+}
+
+async function nextRound(){
+  if(!isHost()) return;
+  busy=true;
+  await mutate(r=>{ if(r.host!==me.id) return false; r.phase='lobby'; r.word=null; r.liar=null; r.liars=[]; r.votes={}; r.result=null; r.order=[]; r.categoryKey=null; r.category=null; return r; }, a=>a.phase==='lobby');
+  busy=false; render(true);
+}
+
+async function setLiarCount(k){
+  if(!isHost()) return;
+  if(k===2 && (room.players||[]).length<6){ toast('라이어 2명은 6명 이상부터!'); return; }
+  await mutate(r=>{ if(r.host!==me.id) return false; r.liarCount=k; return r; }, a=>a.liarCount===k);
+  render(true);
+}
+
+async function toggleTopic(){
+  if(!isHost()) return;
+  await mutate(r=>{ if(r.host!==me.id) return false; r.liarKnowsTopic=!r.liarKnowsTopic; return r; }, a=>true);
+  render(true);
+}
+
+async function leaveRoom(){
+  if(code){
+    await mutate(
+      r=>{
+        r.players=(r.players||[]).filter(p=>p.id!==me.id);
+        if(r.host===me.id && r.players.length){ const h=r.players.find(p=>!p.bot)||r.players[0]; r.host=h.id; }
+        return r;
+      }, a=>true
+    );
+  }
+  leaveLocal();
+}
+function leaveLocal(){ stopPoll(); code=null; room=null; localScreen='home'; lastSig=''; render(true); }
+
+function copyCode(){
+  if(!code) return;
+  const done=()=>toast('방 코드 '+code+' 복사됨!');
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(code).then(done).catch(()=>toast('코드: '+code)); }
+  else { toast('코드: '+code); }
+}
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+function computeSig(){
+  if(!room) return 'none';
+  const pl=(room.players||[]).map(p=>p.id+p.name).join(',');
+  const vt=Object.keys(room.votes||{}).sort().join(',');
+  const mine = amLiar()?'L':'C';
+  return [room.phase, room.round, room.host, room.categoryKey, pl, vt, mine,
+          JSON.stringify(room.result||0), room.liarKnowsTopic, room.liarCount, connOk].join('|');
+}
+
+function render(force){
+  const app=document.getElementById('app');
+  if(localScreen==='home'){
+    if(force || lastSig!=='home'){ app.innerHTML=homeHTML(); lastSig='home'; }
+    return;
+  }
+  if(!room) return;
+  const sig=computeSig();
+  if(!force && sig===lastSig) return;
+  lastSig=sig;
+  app.innerHTML = topbarHTML() + roomHTML();
+}
+
+function topbarHTML(){
+  return `<div class="topbar">
+    <div class="brand"><span class="tag" style="transform:rotate(-2deg)">LIAR</span><span class="sub">밴드 MT</span></div>
+    <div class="conn"><span class="dot ${connOk?'':'off'}"></span>${connOk?'연결됨':'재연결 중'}</div>
+  </div>`;
+}
+
+function homeHTML(){
+  return `
+  <div class="topbar">
+    <div class="brand"><span class="sub">BAND CLUB MT · 팀게임</span></div>
+    <div class="conn"><span class="dot ${storageOK?'':'off'}"></span>${storageOK?'준비완료':'앱에서 열기'}</div>
+  </div>
+
+  <p class="eyebrow" style="margin-top:8px">누가 거짓말을 하고 있을까?</p>
+  <h1 class="hero disp">라이어<br><span class="flip">게임</span></h1>
+  <p class="muted" style="margin:12px 0 18px">모두 같은 제시어를 받지만, 딱 한 명 <b>라이어</b>는 단어를 몰라요. 한 명씩 단어를 설명하고, 라이어가 누군지 투표로 잡아내세요. 핸드폰으로 각자 몰래 확인해요.</p>
+
+  <div class="card">
+    <label class="fld">닉네임</label>
+    <input class="txt" id="nameInput" maxlength="10" placeholder="예: 보컬 지수" autocomplete="off">
+    <div style="height:14px"></div>
+    <div class="btn hot" data-act="create">방 만들기 (호스트)</div>
+    <div class="linkline">방을 만들면 4글자 코드가 나와요. 친구들에게 <b>이 링크 + 코드</b>를 공유하면 같이 할 수 있어요.</div>
+  </div>
+
+  <div class="card">
+    <label class="fld">방 코드로 참여</label>
+    <input class="txt code" id="codeInput" maxlength="4" placeholder="ABCD" autocomplete="off">
+    <div style="height:12px"></div>
+    <div class="btn blue" data-act="join">참여하기</div>
+  </div>
+
+  <div class="foot muted">3명 이상이면 시작할 수 있어요 · 6~10명이 제일 재밌어요</div>
+  `;
+}
+
+function roomHTML(){
+  switch(room.phase){
+    case 'lobby': return lobbyHTML();
+    case 'reveal': return revealHTML();
+    case 'discuss': return discussHTML();
+    case 'vote': return voteHTML();
+    case 'liarChance': return liarChanceHTML();
+    case 'result': return resultHTML();
+    default: return lobbyHTML();
+  }
+}
+
+function playerSetlist(){
+  const host=isHost();
+  return `<ul class="setlist">` + (room.players||[]).map((p,i)=>`
+    <li><span class="num">${i+1}</span><span class="nm">${esc(p.name)}</span>
+    ${p.bot?'<span class="badge bot">봇</span>':''}
+    ${p.id===room.host?'<span class="badge">호스트</span>':''}
+    ${p.id===me.id?'<span class="badge me">나</span>':''}
+    ${host&&p.bot?`<span class="rm" data-act="rmbot" data-id="${p.id}">✕</span>`:''}</li>`).join('') + `</ul>`;
+}
+
+function lobbyHTML(){
+  const n=(room.players||[]).length;
+  const host=isHost();
+  const catCards = Object.entries(CATS).map(([k,c])=>`
+    <div class="cat" data-act="start" data-cat="${k}">
+      <div class="ico">${c.ico}</div><div class="cn">${c.name}</div>
+    </div>`).join('');
+  return `
+  <div class="codebox">
+    <div class="lab">방 코드 · 친구에게 공유</div>
+    <div class="val" data-act="copycode">${code}</div>
+  </div>
+  <div style="height:10px"></div>
+  <div class="row">
+    <div class="btn sm ghost" data-act="copycode">코드 복사</div>
+    <div class="btn sm ghost" data-act="leave">나가기</div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <p class="eyebrow">참가자 ${n}명</p>
+    ${playerSetlist()}
+    ${host?`<div style="height:12px"></div>
+    <div class="row">
+      <div class="btn sm ghost" data-act="addbot">🤖 봇 추가</div>
+      ${(room.players||[]).some(p=>p.bot)?`<div class="btn sm ghost" data-act="clearbots">봇 전체 빼기</div>`:''}
+    </div>
+    <p class="muted" style="margin-top:8px;font-size:12px">혼자 테스트할 땐 봇을 2명 넣어 3명을 맞춰봐. 봇은 자기 역할 확인은 건너뛰고, 투표는 자동으로 해요.</p>`:''}
+  </div>
+
+  ${host ? `
+  <div class="card">
+    <p class="eyebrow">주제 골라서 시작</p>
+    <div class="cats">${catCards}</div>
+    <p class="eyebrow" style="margin-top:16px">라이어 인원</p>
+    <div class="seg">
+      <div class="segbtn ${(room.liarCount||1)===1?'on':''}" data-act="liarcount" data-n="1">1명</div>
+      <div class="segbtn ${(room.liarCount||1)===2?'on':''} ${n<6?'dis':''}" data-act="liarcount" data-n="2">2명 ${n<6?'<span style="font-size:10px">(6명+)</span>':''}</div>
+    </div>
+    <div class="switch">
+      <span class="sl">라이어에게 주제 알려주기<br><span class="muted" style="font-weight:700">끄면 라이어 난이도 ↑</span></span>
+      <div class="tgl ${room.liarKnowsTopic?'on':''}" data-act="toggletopic"><div class="kn"></div></div>
+    </div>
+    ${n<3?`<p class="muted center" style="margin-top:12px">최소 3명 필요 — ${3-n}명 더 기다리는 중</p>`:''}
+  </div>` : `
+  <div class="card waitbox">
+    <div class="spin"></div>
+    <div class="t">호스트가 주제를 고르는 중…</div>
+    <p class="muted" style="margin-top:8px">잠깐만 기다려줘!</p>
+  </div>`}
+  `;
+}
+
+function revealHTML(){
+  const liar=amLiar();
+  const topic = room.liarKnowsTopic ? room.category : '??? (주제 비공개)';
+  const hiddenCard = `
+    <div class="rolecard hidden" data-act="flip">
+      <div class="big">👆 눌러서 확인</div>
+      <div class="hint">다른 사람이 못 보게 조심!</div>
+    </div>`;
+  const shownCard = liar ? `
+    <div class="rolecard liar" data-act="flip">
+      <div class="kick">당신은</div>
+      <div class="word">라이어</div>
+      <div class="catn">주제: ${esc(topic)}</div>
+      <div class="hint" style="opacity:.75;font-weight:800;font-size:12px;margin-top:6px">티 안 나게 아는 척! (탭하면 숨기기)</div>
+    </div>` : `
+    <div class="rolecard crew" data-act="flip">
+      <div class="kick">${esc(room.category)}</div>
+      <div class="word">${esc(room.word)}</div>
+      <div class="hint" style="opacity:.85;font-weight:800;font-size:12px;margin-top:8px">이 단어를 설명하세요 (탭하면 숨기기)</div>
+    </div>`;
+
+  return `
+  <div class="row" style="margin-bottom:12px">
+    <div class="btn sm ghost" style="flex:1" data-act="copycode">코드 ${code}</div>
+    <div class="btn sm ghost" style="flex:1" data-act="leave">나가기</div>
+  </div>
+  <p class="eyebrow center">라운드 ${room.round} · 내 역할 확인</p>
+  <div class="reveal-wrap" id="revealSlot">${window.__flipped?shownCard:hiddenCard}</div>
+
+  ${isHost() ? `
+  <div style="height:16px"></div>
+  <div class="btn hot" data-act="phase" data-ph="discuss">모두 확인했으면 → 설명 시작</div>
+  <p class="muted center" style="margin-top:8px">호스트만 다음으로 넘길 수 있어요</p>
+  ` : `<p class="muted center" style="margin-top:16px">확인했으면 호스트를 기다려요</p>`}
+  `;
+}
+
+function discussHTML(){
+  const order=(room.order&&room.order.length?room.order:(room.players||[]).map(p=>p.id));
+  const list = order.map((id,i)=>`
+    <li><span class="n">${i+1}</span><span class="nm">${esc(nameOf(id))}</span>
+    ${id===me.id?'<span class="youtag">나</span>':''}</li>`).join('');
+  return `
+  <p class="eyebrow center">라운드 ${room.round} · 설명 타임</p>
+  <div class="card">
+    <div class="disp" style="font-size:26px">한 명씩 제시어를<br>한 단어로 설명!</div>
+    <p class="muted" style="margin-top:8px">순서대로 돌아가며 제시어를 <b>직접 말하지 않고</b> 힌트만. 너무 쉽게 말하면 라이어가 눈치채요. 한 바퀴 돌면 투표!</p>
+    <p class="eyebrow" style="margin-top:16px">말하는 순서</p>
+    <ul class="order">${list}</ul>
+  </div>
+  ${isHost()?`
+  <div class="btn hot" data-act="phase" data-ph="vote">설명 끝 → 투표 시작</div>
+  `:`<p class="muted center" style="margin-top:14px">호스트가 투표를 시작하면 넘어가요</p>`}
+  `;
+}
+
+function voteHTML(){
+  const myVote=(room.votes||{})[me.id];
+  const voted=Object.keys(room.votes||{}).length;
+  const total=(room.players||[]).length;
+  const btns=(room.players||[]).filter(p=>p.id!==me.id).map(p=>`
+    <div class="vbtn ${myVote===p.id?'picked':''}" data-act="vote" data-id="${p.id}">
+      <span>${esc(p.name)}</span>${myVote===p.id?'<span class="chk">✓ 지목</span>':''}
+    </div>`).join('');
+  return `
+  <p class="eyebrow center">라운드 ${room.round} · 라이어 지목</p>
+  <div class="card">
+    <div class="disp" style="font-size:24px">누가 라이어일까?</div>
+    <p class="muted" style="margin-top:6px">가장 수상한 사람 한 명을 골라요. 언제든 바꿀 수 있어요.</p>
+    <div class="voteList">${btns}</div>
+    <div class="progress">${voted} / ${total}명 투표 완료</div>
+  </div>
+  ${isHost()?`
+  <div class="btn hot ${voted===0?'':''}" data-act="reveal" ${voted===0?'disabled':''}>결과 공개</div>
+  <p class="muted center" style="margin-top:8px">${voted<total?'다 안 해도 공개할 수 있어요':'전원 투표 완료!'}</p>
+  `:`<p class="muted center" style="margin-top:14px">${myVote?'투표 완료! 호스트가 공개할 때까지 대기':'아직 안 골랐어요'}</p>`}
+  `;
+}
+
+function liarChanceHTML(){
+  const names=liarNames();
+  const many=(room.liars||[]).length>1;
+  const iAmLiar=amLiar();
+  return `
+  <p class="eyebrow center">라이어 최후의 찬스</p>
+  <div class="banner liar">
+    <div class="wl">잡혔다!</div>
+    <div class="sub">라이어는 <b>${esc(names)}</b> — 하지만 제시어를 맞히면 대역전!</div>
+  </div>
+  <div class="card center">
+    ${iAmLiar
+      ? `<div class="disp" style="font-size:24px">당신은 라이어!</div><p class="muted" style="margin-top:8px">제시어가 뭐였을지 <b>큰 소리로</b> 외쳐보세요.${many?' 라이어 중 한 명이라도 맞히면 승리!':' 맞히면 라이어 승리!'}</p>`
+      : `<div class="disp" style="font-size:22px">${many?'라이어들의 정답 발표':esc(names)+'의 정답 발표'}</div><p class="muted" style="margin-top:8px">라이어가 제시어를 맞히는지 다같이 확인!</p>`}
+  </div>
+  ${isHost()?`
+  <p class="eyebrow center">호스트 판정${many?' (한 명이라도 맞히면 라이어 승)':''}</p>
+  <div class="row">
+    <div class="btn ink" data-act="judge" data-ok="1">맞혔다<br><span style="font-size:11px">라이어 승</span></div>
+    <div class="btn blue" data-act="judge" data-ok="0">틀렸다<br><span style="font-size:11px">크루 승</span></div>
+  </div>`:`<p class="muted center" style="margin-top:14px">호스트가 판정 중…</p>`}
+  `;
+}
+
+function resultHTML(){
+  const r=room.result||{};
+  const liarName=liarNames();
+  const many=(room.liars||[]).length>1;
+  const accusedName = r.tie? '동점 (지목 실패)' : (r.accused? nameOf(r.accused):'없음');
+  const crewWin = r.outcome==='crew';
+  const bannerCls = crewWin?'crew':'liar';
+  let title, sub;
+  if(r.outcome==='crew'){ title='크루 승리!'; sub='라이어를 잡고 정답 방어 성공 🎉'; }
+  else if(r.caught && r.liarGuessCorrect){ title='라이어 대역전!'; sub='잡혔지만 제시어를 맞혀서 승리 🔥'; }
+  else if(r.tie){ title='라이어 승리'; sub='표가 갈려서 라이어가 유유히 탈출 😏'; }
+  else { title='라이어 승리'; sub='엉뚱한 사람을 지목했어요 😱'; }
+
+  return `
+  <div class="banner ${bannerCls}">
+    <div class="wl">${title}</div>
+    <div class="sub">${sub}</div>
+  </div>
+  <div class="card">
+    <div class="reveal-row"><span class="k">제시어</span><span class="v hot">${esc(room.word)}</span></div>
+    <div class="reveal-row"><span class="k">진짜 라이어${many?' (2명)':''}</span><span class="v">${esc(liarName)}</span></div>
+    <div class="reveal-row"><span class="k">최다 지목</span><span class="v">${esc(accusedName)}</span></div>
+    <div class="reveal-row"><span class="k">주제</span><span class="v" style="font-size:16px">${esc(room.category)}</span></div>
+  </div>
+  ${isHost()?`
+  <div class="btn hot" data-act="next">다음 라운드 (주제 다시 고르기)</div>
+  <div style="height:10px"></div>
+  <div class="btn ghost sm" data-act="leave">방 나가기</div>
+  `:`<p class="muted center" style="margin-top:14px">호스트가 다음 라운드를 준비 중…</p>`}
+  `;
+}
+
+/* =========================================================
+   EVENT DELEGATION
+   ========================================================= */
+document.addEventListener('click', (e)=>{
+  const el = e.target.closest('[data-act]');
+  if(!el) return;
+  const act = el.getAttribute('data-act');
+  if(el.hasAttribute('disabled')) return;
+
+  switch(act){
+    case 'create': createRoom(); break;
+    case 'join': joinRoom(); break;
+    case 'copycode': copyCode(); break;
+    case 'leave': leaveRoom(); break;
+    case 'toggletopic': toggleTopic(); break;
+    case 'liarcount': setLiarCount(parseInt(el.getAttribute('data-n'),10)); break;
+    case 'addbot': addBot(); break;
+    case 'rmbot': removeBot(el.getAttribute('data-id')); break;
+    case 'clearbots': clearBots(); break;
+    case 'start': startGame(el.getAttribute('data-cat')); break;
+    case 'phase': toPhase(el.getAttribute('data-ph')); break;
+    case 'flip':
+      window.__flipped = !window.__flipped;
+      // re-render just the reveal slot without full re-render
+      lastSig=''; render(true);
+      break;
+    case 'vote': castVote(el.getAttribute('data-id')); break;
+    case 'reveal': revealResult(); break;
+    case 'judge': judgeLiar(el.getAttribute('data-ok')==='1'); break;
+    case 'next': window.__flipped=false; nextRound(); break;
+  }
+});
+
+// reset flip state when entering a new reveal round
+let _lastRevealRound=null;
+const _origRender=render;
+render = function(force){
+  if(room && room.phase==='reveal' && room.round!==_lastRevealRound){
+    _lastRevealRound=room.round; window.__flipped=false;
+  }
+  if(room && room.phase!=='reveal'){ /* keep */ }
+  _origRender(force);
+};
+
+/* boot */
+render(true);
+if(!storageOK){
+  toast('저장소를 못 찾았어요. Claude 앱/사이트에서 열면 멀티플레이가 돼요.');
+}
+</script>
+</body>
+</html>
